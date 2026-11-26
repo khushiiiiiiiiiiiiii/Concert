@@ -1,0 +1,346 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private user account preferences, PII, and safety controls restricted to the user or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 200000 },
+        "preferredCities": { "type": "array", "description": "Up to 10 preferred Indian cities" },
+        "favouriteArtists": { "type": "array", "description": "Up to 20 favourite artists" },
+        "preferredGenres": { "type": "array", "description": "Up to 10 preferred genres" },
+        "showAttendingPublicly": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "blockedUserIds": { "type": "array", "description": "Up to 50 blocked user IDs" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public attendee persona without PII (no email or precise location).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 200000 },
+        "preferredCity": { "type": "string", "maxLength": 60 },
+        "preferredGenres": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "preferredCity", "updatedAt"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Live event across India with venue, metro, stage layout, ticketing, and verification metadata.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "artists": { "type": "array" },
+        "date": { "type": "string", "maxLength": 40 },
+        "time": { "type": "string", "maxLength": 40 },
+        "venueId": { "type": "string", "maxLength": 128 },
+        "venueName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 60 },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "priceMin": { "type": "number" },
+        "priceMax": { "type": "number" },
+        "isFree": { "type": "boolean" },
+        "ageRestriction": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "posterUrl": { "type": "string", "maxLength": 200000 },
+        "ticketUrl": { "type": "string", "maxLength": 500 },
+        "ticketProvider": { "type": "string", "maxLength": 80 },
+        "affiliateTag": { "type": "string", "maxLength": 120 },
+        "officialUrl": { "type": "string", "maxLength": 500 },
+        "verificationStatus": { "type": "string", "enum": ["Officially confirmed", "Community reported", "Not verified"] },
+        "isFeatured": { "type": "boolean" },
+        "isSponsored": { "type": "boolean" },
+        "isTrending": { "type": "boolean" },
+        "isSoldOut": { "type": "boolean" },
+        "isDemoData": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "date", "time", "venueName", "city", "category", "verificationStatus", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Venue": {
+      "title": "Venue",
+      "description": "Indian event venue guide with verified transit, entry gates, facilities, and accessibility notes.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 300 },
+        "verificationStatus": { "type": "string", "enum": ["Officially confirmed", "Community reported", "Not verified"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "city", "verificationStatus", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Attendee experience review for an event (enforced 1 review per user per event).",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorPhoto": { "type": "string", "maxLength": 200000 },
+        "ticketCategory": { "type": "string", "enum": ["GA", "VIP", "Fanpit", "Seating", "Other"] },
+        "overallRating": { "type": "number" },
+        "ratings": { "type": "object" },
+        "comment": { "type": "string", "maxLength": 2000 },
+        "photoUrls": { "type": "array" },
+        "reviewLabel": { "type": "string", "enum": ["Verified attendee", "Community review", "New review"] },
+        "helpfulCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "userId", "authorName", "ticketCategory", "overallRating", "ratings", "reviewLabel", "helpfulCount", "createdAt", "updatedAt"]
+    },
+    "ReviewLike": {
+      "title": "ReviewLike",
+      "description": "Helpful vote for an attendee review.",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewId", "userId", "createdAt"]
+    },
+    "ReviewComment": {
+      "title": "ReviewComment",
+      "description": "Reply to an attendee review.",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewId", "eventId", "userId", "authorName", "body", "createdAt"]
+    },
+    "EventPhoto": {
+      "title": "EventPhoto",
+      "description": "Community-uploaded photo from an event section.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["GA", "VIP", "Fanpit", "Stage", "Crowd", "Outfits"] },
+        "imageUrl": { "type": "string", "minLength": 10, "maxLength": 250000 },
+        "caption": { "type": "string", "maxLength": 240 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "userId", "authorName", "category", "imageUrl", "likesCount", "createdAt"]
+    },
+    "PhotoLike": {
+      "title": "PhotoLike",
+      "description": "Like record on a community photo.",
+      "type": "object",
+      "properties": {
+        "photoId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["photoId", "userId", "createdAt"]
+    },
+    "SavedEvent": {
+      "title": "SavedEvent",
+      "description": "User bookmark for an event.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "userId", "createdAt"]
+    },
+    "EventAttendee": {
+      "title": "EventAttendee",
+      "description": "Public opt-in attendance status for Who's Going.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 200000 },
+        "ticketTier": { "type": "string", "enum": ["GA", "VIP", "Fanpit", "Seating", "Other"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "userId", "displayName", "ticketTier", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Community discussion thread or Q&A post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorPhoto": { "type": "string", "maxLength": 200000 },
+        "eventId": { "type": "string", "maxLength": 128 },
+        "city": { "type": "string", "maxLength": 80 },
+        "postType": { "type": "string", "enum": ["Discussion", "Question", "Meetup"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 3, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "city", "postType", "title", "body", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Reply to a community discussion post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "userId", "authorName", "body", "createdAt"]
+    },
+    "UserFollow": {
+      "title": "UserFollow",
+      "description": "Follower relationship between users.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "targetUserId", "createdAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "User-submitted safety or moderation report.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["review", "photo", "post", "user"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status", "createdAt"]
+    },
+    "PromoterRequest": {
+      "title": "PromoterRequest",
+      "description": "Event organiser promotional or sponsored listing inquiry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organiserName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "eventName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "packageType": { "type": "string", "enum": ["Featured Placement", "Sponsored Card", "Verified Venue Audit", "Full Campaign"] },
+        "message": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["pending", "contacted", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "organiserName", "contactEmail", "eventName", "city", "packageType", "status", "createdAt"]
+    },
+    "Guide": {
+      "title": "Guide",
+      "description": "Editorial event survival guide and venue handbook.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 60 },
+        "readTime": { "type": "string", "maxLength": 30 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "content": { "type": "string", "maxLength": 12000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "category", "readTime", "summary", "content", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private user account data and PII"
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public attendee profile without PII"
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "Published events directory"
+    },
+    "/venues/{venueId}": {
+      "schema": { "$ref": "#/entities/Venue" },
+      "description": "Venue guides directory"
+    },
+    "/guides/{guideId}": {
+      "schema": { "$ref": "#/entities/Guide" },
+      "description": "Editorial attendee guides"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Attendee reviews keyed by {userId}_{eventId}"
+    },
+    "/reviewLikes/{likeId}": {
+      "schema": { "$ref": "#/entities/ReviewLike" },
+      "description": "Helpful votes keyed by {userId}_{reviewId}"
+    },
+    "/reviewComments/{commentId}": {
+      "schema": { "$ref": "#/entities/ReviewComment" },
+      "description": "Comments on attendee reviews"
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/EventPhoto" },
+      "description": "Community event photography"
+    },
+    "/photoLikes/{likeId}": {
+      "schema": { "$ref": "#/entities/PhotoLike" },
+      "description": "Likes on community photos keyed by {userId}_{photoId}"
+    },
+    "/savedEvents/{saveId}": {
+      "schema": { "$ref": "#/entities/SavedEvent" },
+      "description": "Bookmarked events keyed by {userId}_{eventId}"
+    },
+    "/attending/{attendId}": {
+      "schema": { "$ref": "#/entities/EventAttendee" },
+      "description": "Who's going opt-ins keyed by {userId}_{eventId}"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Community discussions and Q&A"
+    },
+    "/postComments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Replies on community posts"
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/UserFollow" },
+      "description": "Follower relationships keyed by {followerId}_{targetUserId}"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Trust and safety reports"
+    },
+    "/promoterRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PromoterRequest" },
+      "description": "Organiser promotional package inquiries"
+    }
+  }
+}

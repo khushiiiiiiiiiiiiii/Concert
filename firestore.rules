@@ -1,0 +1,638 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'khushisainiwork@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCompositeId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringListBounded(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Entity Validators
+    function isValidPrivateUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL',
+          'preferredCities', 'favouriteArtists', 'preferredGenres',
+          'showAttendingPublicly', 'notificationsEnabled', 'blockedUserIds',
+          'role', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isStringBounded(data.email, 3, 254)
+        && isStringBounded(data.displayName, 1, 80)
+        && (!('photoURL' in data) || isStringBounded(data.photoURL, 0, 200000))
+        && (!('preferredCities' in data) || isStringListBounded(data.preferredCities, 10))
+        && (!('favouriteArtists' in data) || isStringListBounded(data.favouriteArtists, 20))
+        && (!('preferredGenres' in data) || isStringListBounded(data.preferredGenres, 10))
+        && (!('showAttendingPublicly' in data) || data.showAttendingPublicly is bool)
+        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
+        && (!('blockedUserIds' in data) || isStringListBounded(data.blockedUserIds, 50))
+        && data.role in ['user', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredCity', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'preferredCity', 'preferredGenres', 'updatedAt'])
+        && data.uid == userId
+        && isStringBounded(data.displayName, 1, 80)
+        && isStringBounded(data.preferredCity, 2, 60)
+        && (!('photoURL' in data) || isStringBounded(data.photoURL, 0, 200000))
+        && (!('preferredGenres' in data) || isStringListBounded(data.preferredGenres, 10))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'date', 'time', 'venueName', 'city',
+          'category', 'verificationStatus', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'title', 'artists', 'date', 'time', 'endTime', 'venueId',
+          'venueName', 'city', 'category', 'eventType', 'priceMin', 'priceMax',
+          'isFree', 'ageRestriction', 'description', 'posterUrl', 'ticketUrl',
+          'ticketProvider', 'affiliateTag', 'officialUrl', 'verificationStatus',
+          'isFeatured', 'isSponsored', 'isTrending', 'isSoldOut', 'isDemoData',
+          'stageLayout', 'metroInfo', 'venueDetails', 'faqs',
+          'viewCount', 'ticketClickCount', 'savedCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isStringBounded(data.slug, 2, 140)
+        && isStringBounded(data.title, 2, 160)
+        && (!('artists' in data) || isStringListBounded(data.artists, 20))
+        && isStringBounded(data.date, 4, 40)
+        && isStringBounded(data.time, 2, 40)
+        && (!('endTime' in data) || isStringBounded(data.endTime, 0, 40))
+        && (!('venueId' in data) || isStringBounded(data.venueId, 0, 128))
+        && isStringBounded(data.venueName, 2, 140)
+        && isStringBounded(data.city, 2, 80)
+        && isStringBounded(data.category, 2, 60)
+        && (!('eventType' in data) || isStringBounded(data.eventType, 0, 60))
+        && (!('priceMin' in data) || (data.priceMin is number && data.priceMin >= 0))
+        && (!('priceMax' in data) || (data.priceMax is number && data.priceMax >= 0))
+        && (!('isFree' in data) || data.isFree is bool)
+        && (!('ageRestriction' in data) || isStringBounded(data.ageRestriction, 0, 60))
+        && (!('description' in data) || isStringBounded(data.description, 0, 4000))
+        && (!('posterUrl' in data) || isStringBounded(data.posterUrl, 0, 200000))
+        && (!('ticketUrl' in data) || isStringBounded(data.ticketUrl, 0, 500))
+        && (!('ticketProvider' in data) || isStringBounded(data.ticketProvider, 0, 80))
+        && (!('affiliateTag' in data) || isStringBounded(data.affiliateTag, 0, 120))
+        && (!('officialUrl' in data) || isStringBounded(data.officialUrl, 0, 500))
+        && data.verificationStatus in ['Officially confirmed', 'Community reported', 'Not verified']
+        && (!('isFeatured' in data) || data.isFeatured is bool)
+        && (!('isSponsored' in data) || data.isSponsored is bool)
+        && (!('isTrending' in data) || data.isTrending is bool)
+        && (!('isSoldOut' in data) || data.isSoldOut is bool)
+        && (!('isDemoData' in data) || data.isDemoData is bool)
+        && (!('stageLayout' in data) || data.stageLayout is map)
+        && (!('metroInfo' in data) || data.metroInfo is map)
+        && (!('venueDetails' in data) || data.venueDetails is map)
+        && (!('faqs' in data) || (data.faqs is list && data.faqs.size() <= 15))
+        && (!('viewCount' in data) || data.viewCount is number)
+        && (!('ticketClickCount' in data) || data.ticketClickCount is number)
+        && (!('savedCount' in data) || data.savedCount is number)
+        && isStringBounded(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVenue(data) {
+      return data.keys().hasAll(['slug', 'name', 'city', 'verificationStatus', 'updatedAt'])
+        && data.keys().hasOnly([
+          'slug', 'name', 'city', 'address', 'capacity', 'metroInfo',
+          'venueDetails', 'stageLayout', 'verificationStatus', 'isDemoData', 'updatedAt'
+        ])
+        && isStringBounded(data.slug, 2, 140)
+        && isStringBounded(data.name, 2, 140)
+        && isStringBounded(data.city, 2, 80)
+        && (!('address' in data) || isStringBounded(data.address, 0, 300))
+        && (!('capacity' in data) || isStringBounded(data.capacity, 0, 80))
+        && (!('metroInfo' in data) || data.metroInfo is map)
+        && (!('venueDetails' in data) || data.venueDetails is map)
+        && (!('stageLayout' in data) || data.stageLayout is map)
+        && data.verificationStatus in ['Officially confirmed', 'Community reported', 'Not verified']
+        && (!('isDemoData' in data) || data.isDemoData is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuide(data) {
+      return data.keys().hasAll(['slug', 'title', 'category', 'readTime', 'summary', 'content', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'title', 'category', 'readTime', 'summary', 'content', 'coverImage', 'city', 'updatedAt'])
+        && isStringBounded(data.slug, 2, 140)
+        && isStringBounded(data.title, 4, 160)
+        && isStringBounded(data.category, 2, 60)
+        && isStringBounded(data.readTime, 2, 30)
+        && isStringBounded(data.summary, 4, 400)
+        && isStringBounded(data.content, 10, 12000)
+        && (!('coverImage' in data) || isStringBounded(data.coverImage, 0, 200000))
+        && (!('city' in data) || isStringBounded(data.city, 0, 60))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'eventId', 'userId', 'authorName', 'ticketCategory',
+          'overallRating', 'ratings', 'reviewLabel', 'helpfulCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'eventId', 'userId', 'authorName', 'authorPhoto', 'ticketCategory',
+          'overallRating', 'ratings', 'comment', 'photoUrls',
+          'reviewLabel', 'helpfulCount', 'isFlagged', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.eventId)
+        && isValidId(data.userId)
+        && isStringBounded(data.authorName, 1, 80)
+        && (!('authorPhoto' in data) || isStringBounded(data.authorPhoto, 0, 200000))
+        && data.ticketCategory in ['GA', 'VIP', 'Fanpit', 'Seating', 'Other']
+        && data.overallRating is number && data.overallRating >= 1 && data.overallRating <= 5
+        && data.ratings is map
+        && data.ratings.keys().hasAll([
+          'artistPerformance', 'soundQuality', 'crowdExperience',
+          'organisation', 'entryManagement', 'stageVisibility', 'valueForMoney'
+        ])
+        && data.ratings.keys().hasOnly([
+          'artistPerformance', 'soundQuality', 'crowdExperience',
+          'organisation', 'entryManagement', 'stageVisibility', 'valueForMoney'
+        ])
+        && (!('comment' in data) || isStringBounded(data.comment, 0, 2000))
+        && (!('photoUrls' in data) || isStringListBounded(data.photoUrls, 4))
+        && data.reviewLabel in ['Verified attendee', 'Community review', 'New review']
+        && data.helpfulCount is number && data.helpfulCount >= 0
+        && (!('isFlagged' in data) || data.isFlagged is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewLike(data) {
+      return data.keys().hasAll(['reviewId', 'userId', 'createdAt'])
+        && data.keys().hasOnly(['reviewId', 'userId', 'createdAt'])
+        && isValidCompositeId(data.reviewId)
+        && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReviewComment(data) {
+      return data.keys().hasAll(['reviewId', 'eventId', 'userId', 'authorName', 'body', 'createdAt'])
+        && data.keys().hasOnly(['reviewId', 'eventId', 'userId', 'authorName', 'body', 'createdAt'])
+        && isValidCompositeId(data.reviewId)
+        && isValidId(data.eventId)
+        && isValidId(data.userId)
+        && isStringBounded(data.authorName, 1, 80)
+        && isStringBounded(data.body, 1, 600)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEventPhoto(data) {
+      return data.keys().hasAll(['eventId', 'userId', 'authorName', 'category', 'imageUrl', 'likesCount', 'createdAt'])
+        && data.keys().hasOnly(['eventId', 'userId', 'authorName', 'category', 'imageUrl', 'caption', 'likesCount', 'isFlagged', 'createdAt'])
+        && isValidId(data.eventId)
+        && isValidId(data.userId)
+        && isStringBounded(data.authorName, 1, 80)
+        && data.category in ['GA', 'VIP', 'Fanpit', 'Stage', 'Crowd', 'Outfits']
+        && isStringBounded(data.imageUrl, 10, 250000)
+        && (!('caption' in data) || isStringBounded(data.caption, 0, 240))
+        && data.likesCount is number && data.likesCount >= 0
+        && (!('isFlagged' in data) || data.isFlagged is bool)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPhotoLike(data) {
+      return data.keys().hasAll(['photoId', 'userId', 'createdAt'])
+        && data.keys().hasOnly(['photoId', 'userId', 'createdAt'])
+        && isValidId(data.photoId)
+        && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedEvent(data) {
+      return data.keys().hasAll(['eventId', 'userId', 'createdAt'])
+        && data.keys().hasOnly(['eventId', 'userId', 'createdAt'])
+        && isValidId(data.eventId)
+        && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAttending(data) {
+      return data.keys().hasAll(['eventId', 'userId', 'displayName', 'ticketTier', 'createdAt'])
+        && data.keys().hasOnly(['eventId', 'userId', 'displayName', 'photoURL', 'ticketTier', 'createdAt'])
+        && isValidId(data.eventId)
+        && isValidId(data.userId)
+        && isStringBounded(data.displayName, 1, 80)
+        && (!('photoURL' in data) || isStringBounded(data.photoURL, 0, 200000))
+        && data.ticketTier in ['GA', 'VIP', 'Fanpit', 'Seating', 'Other']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll(['userId', 'authorName', 'city', 'postType', 'title', 'body', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'authorName', 'authorPhoto', 'eventId', 'city', 'postType', 'title', 'body', 'isFlagged', 'createdAt'])
+        && isValidId(data.userId)
+        && isStringBounded(data.authorName, 1, 80)
+        && (!('authorPhoto' in data) || isStringBounded(data.authorPhoto, 0, 200000))
+        && (!('eventId' in data) || isStringBounded(data.eventId, 0, 128))
+        && isStringBounded(data.city, 2, 80)
+        && data.postType in ['Discussion', 'Question', 'Meetup']
+        && isStringBounded(data.title, 3, 160)
+        && isStringBounded(data.body, 3, 2000)
+        && (!('isFlagged' in data) || data.isFlagged is bool)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPostComment(data) {
+      return data.keys().hasAll(['postId', 'userId', 'authorName', 'body', 'createdAt'])
+        && data.keys().hasOnly(['postId', 'userId', 'authorName', 'body', 'createdAt'])
+        && isValidId(data.postId)
+        && isValidId(data.userId)
+        && isStringBounded(data.authorName, 1, 80)
+        && isStringBounded(data.body, 1, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserFollow(data) {
+      return data.keys().hasAll(['followerId', 'targetUserId', 'createdAt'])
+        && data.keys().hasOnly(['followerId', 'targetUserId', 'createdAt'])
+        && isValidId(data.followerId)
+        && isValidId(data.targetUserId)
+        && data.followerId != data.targetUserId
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContentReport(data) {
+      return data.keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt'])
+        && data.keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'status', 'createdAt'])
+        && isValidId(data.reporterId)
+        && data.targetType in ['review', 'photo', 'post', 'user']
+        && isValidCompositeId(data.targetId)
+        && isStringBounded(data.reason, 2, 120)
+        && (!('details' in data) || isStringBounded(data.details, 0, 600))
+        && data.status in ['open', 'reviewed', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPromoterRequest(data) {
+      return data.keys().hasAll(['userId', 'organiserName', 'contactEmail', 'eventName', 'city', 'packageType', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'organiserName', 'contactEmail', 'eventName', 'city', 'packageType', 'message', 'status', 'createdAt'])
+        && isValidId(data.userId)
+        && isStringBounded(data.organiserName, 2, 120)
+        && isStringBounded(data.contactEmail, 3, 254)
+        && isStringBounded(data.eventName, 2, 160)
+        && isStringBounded(data.city, 2, 80)
+        && data.packageType in ['Featured Placement', 'Sponsored Card', 'Verified Venue Audit', 'Full Campaign']
+        && (!('message' in data) || isStringBounded(data.message, 0, 1500))
+        && data.status in ['pending', 'contacted', 'closed']
+        && data.createdAt is timestamp;
+    }
+
+    // Admins collection
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Private User Profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().role == 'user'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'preferredCities', 'favouriteArtists',
+              'preferredGenres', 'showAttendingPublicly', 'notificationsEnabled',
+              'blockedUserIds', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Public User Profiles (No PII)
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'preferredCity', 'preferredGenres', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Events Catalog
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create: if isValidId(eventId)
+        && isAdmin()
+        && isValidEvent(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidEvent(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // Venues Directory
+    match /venues/{venueId} {
+      allow get: if isValidId(venueId);
+      allow list: if true;
+      allow create, update: if isValidId(venueId)
+        && isAdmin()
+        && isValidVenue(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(venueId) && isAdmin();
+    }
+
+    // Editorial Guides
+    match /guides/{guideId} {
+      allow get: if isValidId(guideId);
+      allow list: if true;
+      allow create, update: if isValidId(guideId)
+        && isAdmin()
+        && isValidGuide(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(guideId) && isAdmin();
+    }
+
+    // Attendee Reviews (1 review per user per event enforced via composite key)
+    match /reviews/{reviewId} {
+      allow get: if isValidCompositeId(reviewId);
+      allow list: if true;
+      allow create: if isValidCompositeId(reviewId)
+        && isVerifiedUser()
+        && isValidReview(incoming())
+        && incoming().userId == request.auth.uid
+        && reviewId == (request.auth.uid + '_' + incoming().eventId)
+        && incoming().helpfulCount == 0
+        && incoming().reviewLabel == 'New review'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidCompositeId(reviewId)
+        && isVerifiedUser()
+        && isValidReview(incoming())
+        && incoming().userId == existing().userId
+        && incoming().eventId == existing().eventId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().userId == request.auth.uid
+            && incoming().reviewLabel == existing().reviewLabel
+            && incoming().helpfulCount == existing().helpfulCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ticketCategory', 'overallRating', 'ratings', 'comment', 'photoUrls', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidCompositeId(reviewId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Review Helpful Likes
+    match /reviewLikes/{likeId} {
+      allow get: if isValidCompositeId(likeId);
+      allow list: if true;
+      allow create: if isValidCompositeId(likeId)
+        && isVerifiedUser()
+        && isValidReviewLike(incoming())
+        && incoming().userId == request.auth.uid
+        && likeId == (request.auth.uid + '_' + incoming().reviewId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidCompositeId(likeId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Review Comments
+    match /reviewComments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId)
+        && isVerifiedUser()
+        && isValidReviewComment(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(commentId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Community Event Photos
+    match /photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if true;
+      allow create: if isValidId(photoId)
+        && isVerifiedUser()
+        && isValidEventPhoto(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(photoId)
+        && isAdmin()
+        && isValidEventPhoto(incoming())
+        && incoming().userId == existing().userId
+        && incoming().eventId == existing().eventId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(photoId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Photo Likes
+    match /photoLikes/{likeId} {
+      allow get: if isValidCompositeId(likeId);
+      allow list: if true;
+      allow create: if isValidCompositeId(likeId)
+        && isVerifiedUser()
+        && isValidPhotoLike(incoming())
+        && incoming().userId == request.auth.uid
+        && likeId == (request.auth.uid + '_' + incoming().photoId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidCompositeId(likeId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Saved Events (Bookmarks)
+    match /savedEvents/{saveId} {
+      allow get: if isValidCompositeId(saveId) && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+      allow create: if isValidCompositeId(saveId)
+        && isVerifiedUser()
+        && isValidSavedEvent(incoming())
+        && incoming().userId == request.auth.uid
+        && saveId == (request.auth.uid + '_' + incoming().eventId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidCompositeId(saveId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Who's Going (Public Opt-in)
+    match /attending/{attendId} {
+      allow get: if isValidCompositeId(attendId);
+      allow list: if true;
+      allow create: if isValidCompositeId(attendId)
+        && isVerifiedUser()
+        && isValidAttending(incoming())
+        && incoming().userId == request.auth.uid
+        && attendId == (request.auth.uid + '_' + incoming().eventId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidCompositeId(attendId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Community Discussion Posts
+    match /posts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if true;
+      allow create: if isValidId(postId)
+        && isVerifiedUser()
+        && isValidCommunityPost(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(postId)
+        && isAdmin()
+        && isValidCommunityPost(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(postId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Post Comments
+    match /postComments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId)
+        && isVerifiedUser()
+        && isValidPostComment(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(commentId)
+        && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // User Follows
+    match /follows/{followId} {
+      allow get: if isValidCompositeId(followId);
+      allow list: if true;
+      allow create: if isValidCompositeId(followId)
+        && isVerifiedUser()
+        && isValidUserFollow(incoming())
+        && incoming().followerId == request.auth.uid
+        && followId == (request.auth.uid + '_' + incoming().targetUserId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidCompositeId(followId)
+        && (isAdmin() || (isVerifiedUser() && existing().followerId == request.auth.uid));
+    }
+
+    // Safety & Moderation Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isVerifiedUser() && existing().reporterId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.reporterId == request.auth.uid);
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidContentReport(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && isValidContentReport(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Organiser Promotion Requests
+    match /promoterRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidPromoterRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidPromoterRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "GIG GRID",
+  "description": "Discover concerts, festivals, and live experiences across India. Know the vibe before you go with real attendee reviews, stage layouts, and metro guides.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
